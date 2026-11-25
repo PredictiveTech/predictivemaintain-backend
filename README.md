@@ -3,7 +3,7 @@
 API REST de **PredictiveMaintain**, una plataforma de auditoría y mantenimiento predictivo para plantas industriales con sensores IoT. Proyecto del curso **1ACC0238 Aplicaciones para Dispositivos Móviles** (UPC), equipo **PredictiveTech**.
 
 - **API en producción:** `https://predictivemaintain-backend-production.up.railway.app`
-- **Documentación (Swagger):** `https://TU-URL.up.railway.app/swagger-ui.html`
+- **Documentación (Swagger):** `https://predictivemaintain-backend-production.up.railway.app/swagger-ui.html`
 
 ## Qué hace
 
@@ -11,7 +11,7 @@ Una empresa registra sus equipos, instala sensores y define el rango permitido d
 
 ## Arquitectura
 
-Monolito modular con **cuatro bounded contexts**, cada uno con las capas `domain / application / infrastructure / interfaces` (Domain-Driven Design):
+Monolito modular con **cinco bounded contexts**, cada uno con las capas `domain / application / infrastructure / interfaces` (Domain-Driven Design):
 
 | Contexto | Responsabilidad |
 |---|---|
@@ -19,6 +19,7 @@ Monolito modular con **cuatro bounded contexts**, cada uno con las capas `domain
 | `subscription` | Empresas, planes, cupo de activos, facturas internas |
 | `maintenance` | Activos, alertas, órdenes de trabajo, evidencias, reportes |
 | `telemetry` | Sensores, lecturas, umbrales, detección de anomalías, vida útil restante |
+| `notifications` | Notificaciones push y por correo, reglas por tipo de activo, tokens de dispositivo, aviso de vencimiento de la suscripción |
 
 Los contextos solo se hablan a través de fachadas (`interfaces/acl`), nunca accediendo a las tablas de otro.
 
@@ -61,21 +62,24 @@ Si falta una variable obligatoria, la aplicación **no arranca**.
 ## Pruebas
 
 ```bash
-./mvnw test        # 93 unitarias + 5 de integración (requiere Docker para estas últimas)
+./mvnw test        # 188 pruebas (todas unitarias o de componente: no necesitan Docker ni base de datos)
 scripts/smoke-test.sh http://localhost:8080     # recorre el flujo principal contra una API en marcha
 ```
+Las 188 pruebas usan JUnit 5 + AssertJ con repositorios en memoria; los endpoints se prueban con MockMvc (sin levantar Spring ni base de datos). Aún no hay pruebas de integración contra PostgreSQL, así que las consultas JPA reales (por ejemplo `findOverlapping` o `findActiveEndingBetween`) no están cubiertas por pruebas automáticas.
+
 Los criterios de aceptación del informe (formato Gherkin) están cubiertos por pruebas cuyo `@DisplayName` cita el escenario. Cada pull request ejecuta todo en GitHub Actions.
 
 ## Endpoints
 
-46 endpoints bajo `/api/v1`, versionados y documentados en Swagger:
+54 endpoints bajo `/api/v1`, versionados y documentados en Swagger:
 
 | Contexto | Endpoints | Ejemplos |
 |---|---|---|
-| IAM | 9 | `POST /auth/register`, `POST /auth/login`, `GET /users/me` |
+| IAM | 10 | `POST /auth/register`, `POST /auth/login`, `GET /users/me` |
 | Subscription | 5 | `GET /plans`, `GET /subscription`, `PUT /subscription/plan`, `GET /invoices` |
-| Maintenance | 25 | `/assets`, `/alerts`, `/work-orders`, `/reports/availability`, `/reports/oee` |
+| Maintenance | 26 | `/assets`, `/alerts`, `/work-orders`, `/reports/availability`, `/reports/oee` |
 | Telemetry | 7 | `POST /sensors/readings`, `GET /assets/{id}/sensors`, `GET /assets/{id}/rul` |
+| Notifications | 6 | `POST /devices`, `GET /notifications`, `/notification-rules` |
 
 Los errores siguen el formato RFC 7807 y se devuelven en inglés o español según `Accept-Language`.
 
